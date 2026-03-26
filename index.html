@@ -1,0 +1,274 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Citation Network Explorer</title>
+<style>
+  *,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
+  :root{
+    --navy:#0f1729;--slate:#1a2744;--slate-light:#243352;--gold:#d4a843;--gold-dim:#a8842f;
+    --amber:#f0c75e;--blue:#4a9eff;--blue-dim:#2a6fc7;--green:#4ecf8b;--green-dim:#2da565;
+    --red:#e05c6c;--purple:#9b7ff0;--teal:#4ec9b0;--pink:#e87da0;--orange:#e8935a;
+    --text:#e8eaf0;--text-dim:#8a94a8;--panel:#162038;--border:#2a3a5a;
+    --font:'Georgia','Times New Roman',serif;--mono:'Courier New',monospace;
+  }
+  body{font-family:var(--font);background:var(--navy);color:var(--text);min-height:100vh;overflow-x:hidden}
+  .header{text-align:center;padding:28px 20px 18px;border-bottom:1px solid var(--border);background:linear-gradient(180deg,#0a1020,var(--navy))}
+  .header h1{font-size:1.7rem;color:var(--gold);letter-spacing:1.5px;font-weight:400;margin-bottom:4px}
+  .header p{color:var(--text-dim);font-size:.85rem;font-style:italic}
+  .form-section{max-width:820px;margin:24px auto;padding:0 20px}
+  .form-card{background:var(--slate);border:1px solid var(--border);border-radius:10px;padding:24px 28px}
+  .form-row{display:flex;gap:14px;margin-bottom:14px;flex-wrap:wrap}
+  .form-group{display:flex;flex-direction:column;flex:1;min-width:180px}
+  .form-group label{font-size:.75rem;color:var(--gold);text-transform:uppercase;letter-spacing:1px;margin-bottom:5px}
+  .form-group input{background:var(--navy);border:1px solid var(--border);border-radius:6px;padding:10px 14px;color:var(--text);font-family:var(--font);font-size:.9rem;outline:none;transition:border .2s}
+  .form-group input:focus{border-color:var(--gold)}
+  .form-group input::placeholder{color:var(--text-dim);font-style:italic}
+  .form-actions{display:flex;gap:12px;align-items:center;flex-wrap:wrap}
+  .btn{padding:10px 22px;border:none;border-radius:6px;font-family:var(--font);font-size:.88rem;cursor:pointer;transition:all .2s;letter-spacing:.5px}
+  .btn-primary{background:linear-gradient(135deg,var(--gold),var(--gold-dim));color:var(--navy);font-weight:700}
+  .btn-primary:hover{filter:brightness(1.15);transform:translateY(-1px)}
+  .btn-secondary{background:transparent;border:1px solid var(--border);color:var(--text-dim)}
+  .btn-secondary:hover{border-color:var(--gold);color:var(--gold)}
+  .btn-secondary.active{border-color:var(--gold);color:var(--gold);background:rgba(212,168,67,.08)}
+  .btn:disabled{opacity:.5;cursor:not-allowed;transform:none}
+  .api-section{max-width:820px;margin:0 auto 10px;padding:0 20px}
+  .api-row{display:flex;gap:12px;align-items:end}
+  .api-row .form-group{flex:1}
+  .api-row .form-group input{font-family:var(--mono);font-size:.8rem}
+  .api-note{font-size:.7rem;color:var(--text-dim);margin-top:4px;font-style:italic}
+  .breadcrumbs{max-width:820px;margin:0 auto;padding:8px 20px;display:flex;align-items:center;gap:6px;flex-wrap:wrap;min-height:30px}
+  .crumb{font-size:.78rem;color:var(--text-dim);cursor:pointer;transition:color .2s;max-width:200px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .crumb:hover{color:var(--gold)}
+  .crumb.current{color:var(--gold);cursor:default;font-weight:600}
+  .crumb-sep{color:var(--text-dim);font-size:.7rem}
+  .loading-overlay{display:none;justify-content:center;align-items:center;flex-direction:column;padding:80px 20px}
+  .loading-overlay.visible{display:flex}
+  .loading-network{width:200px;height:200px;position:relative}
+  .loading-node{position:absolute;width:12px;height:12px;border-radius:50%;animation:pulse-node 1.8s ease-in-out infinite}
+  .loading-node:nth-child(1){background:var(--gold);top:50%;left:50%;transform:translate(-50%,-50%);width:18px;height:18px;animation-delay:0s}
+  .loading-node:nth-child(2){background:var(--blue);top:20%;left:15%;animation-delay:.2s}
+  .loading-node:nth-child(3){background:var(--blue);top:70%;left:10%;animation-delay:.4s}
+  .loading-node:nth-child(4){background:var(--blue);top:45%;left:5%;animation-delay:.6s}
+  .loading-node:nth-child(5){background:var(--green);top:15%;right:12%;animation-delay:.3s}
+  .loading-node:nth-child(6){background:var(--green);top:65%;right:8%;animation-delay:.5s}
+  .loading-node:nth-child(7){background:var(--green);top:40%;right:3%;animation-delay:.7s}
+  @keyframes pulse-node{0%,100%{opacity:.3;transform:scale(.8)}50%{opacity:1;transform:scale(1.2)}}
+  .loading-text{color:var(--gold);font-size:1rem;margin-top:24px;font-style:italic}
+  .loading-status{color:var(--text-dim);font-size:.82rem;margin-top:8px;min-height:20px}
+  .main-content{display:none;max-width:1200px;margin:0 auto;padding:0 20px 40px}
+  .main-content.visible{display:block}
+  .view-controls{display:flex;justify-content:center;gap:10px;margin-bottom:18px}
+  .network-container{background:var(--slate);border:1px solid var(--border);border-radius:10px;position:relative;overflow:hidden;min-height:500px}
+  .network-svg{width:100%;height:560px;display:block}
+  .network-container.hidden{display:none}
+  .legend{display:flex;flex-wrap:wrap;justify-content:center;gap:12px;padding:12px 16px;border-top:1px solid var(--border);background:rgba(0,0,0,.15)}
+  .legend-item{display:flex;align-items:center;gap:5px;font-size:.72rem;color:var(--text-dim)}
+  .legend-dot{width:10px;height:10px;border-radius:50%}
+  .timeline-container{background:var(--slate);border:1px solid var(--border);border-radius:10px;padding:28px 24px;overflow-x:auto;min-height:400px}
+  .timeline-container.hidden{display:none}
+  .timeline-axis{position:relative;min-height:320px;margin-top:20px}
+  .timeline-line{position:absolute;top:50%;left:0;right:0;height:2px;background:var(--border)}
+  .timeline-paper{position:absolute;transform:translateX(-50%);cursor:pointer;transition:all .2s;text-align:center;width:120px}
+  .timeline-paper:hover{transform:translateX(-50%) scale(1.05)}
+  .timeline-dot{width:16px;height:16px;border-radius:50%;margin:0 auto 6px;border:2px solid var(--navy)}
+  .timeline-label{font-size:.68rem;color:var(--text-dim);line-height:1.3}
+  .timeline-label strong{display:block;color:var(--text);font-size:.72rem}
+  .timeline-year{position:absolute;top:50%;transform:translateY(16px);font-size:.7rem;color:var(--text-dim);font-family:var(--mono)}
+  .side-panel{position:fixed;top:0;right:-420px;width:400px;height:100vh;background:var(--panel);border-left:1px solid var(--border);padding:28px 24px;overflow-y:auto;transition:right .3s ease;z-index:100;box-shadow:-4px 0 30px rgba(0,0,0,.4)}
+  .side-panel.open{right:0}
+  .panel-close{position:absolute;top:16px;right:16px;background:none;border:none;color:var(--text-dim);font-size:1.3rem;cursor:pointer;padding:4px 8px}
+  .panel-close:hover{color:var(--gold)}
+  .panel-type{display:inline-block;font-size:.68rem;text-transform:uppercase;letter-spacing:1.5px;padding:3px 10px;border-radius:3px;margin-bottom:14px}
+  .panel-title{font-size:1.15rem;color:var(--gold);line-height:1.4;margin-bottom:8px}
+  .panel-authors{font-size:.85rem;color:var(--text-dim);font-style:italic;margin-bottom:4px}
+  .panel-year{font-size:.82rem;color:var(--text-dim);margin-bottom:16px;font-family:var(--mono)}
+  .panel-section{margin-bottom:16px}
+  .panel-section h4{font-size:.75rem;text-transform:uppercase;letter-spacing:1px;color:var(--gold-dim);margin-bottom:6px}
+  .panel-section p{font-size:.85rem;line-height:1.6;color:var(--text)}
+  .panel-action{margin-top:20px}
+  .panel-action .btn{width:100%;text-align:center}
+  .panel-overlay{display:none;position:fixed;inset:0;background:rgba(0,0,0,.3);z-index:99}
+  .panel-overlay.open{display:block}
+  .summary-section{margin-top:28px;background:var(--slate);border:1px solid var(--border);border-radius:10px;padding:28px}
+  .summary-section h3{color:var(--gold);font-size:1rem;margin-bottom:14px;font-weight:400;letter-spacing:.5px}
+  .summary-text{font-size:.9rem;line-height:1.75;color:var(--text);text-align:justify}
+  .summary-actions{margin-top:16px;display:flex;gap:10px}
+  .copy-feedback{font-size:.78rem;color:var(--green);margin-left:10px;opacity:0;transition:opacity .3s}
+  .locate-section{margin-top:24px;background:var(--slate);border:1px solid var(--border);border-radius:10px;padding:24px 28px}
+  .locate-section h3{color:var(--gold);font-size:1rem;margin-bottom:12px;font-weight:400;letter-spacing:.5px}
+  .locate-input{width:100%;background:var(--navy);border:1px solid var(--border);border-radius:6px;padding:12px 14px;color:var(--text);font-family:var(--font);font-size:.88rem;outline:none;resize:vertical;min-height:70px;transition:border .2s}
+  .locate-input:focus{border-color:var(--gold)}
+  .locate-input::placeholder{color:var(--text-dim);font-style:italic}
+  .locate-actions{margin-top:12px;display:flex;gap:10px;align-items:center}
+  .locate-result{margin-top:16px;padding:16px;background:rgba(212,168,67,.06);border:1px solid rgba(212,168,67,.2);border-radius:8px;display:none}
+  .locate-result.visible{display:block}
+  .locate-result p{font-size:.88rem;line-height:1.7;color:var(--text)}
+  .error-msg{background:rgba(224,92,108,.1);border:1px solid rgba(224,92,108,.3);border-radius:8px;padding:14px 18px;color:var(--red);font-size:.85rem;max-width:820px;margin:16px auto;display:none}
+  .error-msg.visible{display:block}
+  .conn-theoretical{background:var(--blue)}
+  .conn-methodological{background:var(--purple)}
+  .conn-direct{background:var(--green)}
+  .conn-empirical{background:var(--teal)}
+  .conn-conceptual{background:var(--orange)}
+  .conn-critical{background:var(--red)}
+  .conn-synthesis{background:var(--pink)}
+  @media(max-width:700px){
+    .form-row{flex-direction:column}
+    .form-group{min-width:100%}
+    .side-panel{width:100%;right:-100%}
+    .network-svg{height:450px}
+  }
+</style>
+</head>
+<body>
+<div class="header">
+  <h1>CITATION NETWORK EXPLORER</h1>
+  <p>Trace the intellectual genealogy of any scholarly work</p>
+</div>
+<div class="api-section">
+  <div class="form-card" style="padding:14px 20px;margin-top:16px">
+    <div class="api-row">
+      <div class="form-group">
+        <label>Anthropic API Key</label>
+        <input type="password" id="apiKey" placeholder="sk-ant-..." />
+      </div>
+    </div>
+    <div class="api-note">Your key is used client-side only and never stored or transmitted elsewhere. Required for AI-powered citation mapping.</div>
+  </div>
+</div>
+<div class="form-section">
+  <div class="form-card">
+    <div class="form-row">
+      <div class="form-group" style="flex:3">
+        <label>Paper Title</label>
+        <input type="text" id="paperTitle" placeholder='e.g. "Pedagogy of the Oppressed"' />
+      </div>
+      <div class="form-group" style="flex:2">
+        <label>Author(s)</label>
+        <input type="text" id="paperAuthor" placeholder='e.g. "Paulo Freire"' />
+      </div>
+    </div>
+    <div class="form-row">
+      <div class="form-group" style="flex:1">
+        <label>Year</label>
+        <input type="text" id="paperYear" placeholder="e.g. 1970" />
+      </div>
+      <div class="form-group" style="flex:2">
+        <label>DOI (optional)</label>
+        <input type="text" id="paperDOI" placeholder="e.g. 10.1234/..." />
+      </div>
+    </div>
+    <div class="form-actions">
+      <button class="btn btn-primary" id="mapBtn" onclick="mapPaper()">Map This Paper</button>
+      <button class="btn btn-secondary" id="networkViewBtn" onclick="setView('network')" style="display:none">Network View</button>
+      <button class="btn btn-secondary" id="timelineViewBtn" onclick="setView('timeline')" style="display:none">Timeline View</button>
+    </div>
+  </div>
+</div>
+<div class="breadcrumbs" id="breadcrumbs"></div>
+<div class="error-msg" id="errorMsg"></div>
+<div class="loading-overlay" id="loading">
+  <div class="loading-network">
+    <div class="loading-node"></div><div class="loading-node"></div><div class="loading-node"></div>
+    <div class="loading-node"></div><div class="loading-node"></div><div class="loading-node"></div>
+    <div class="loading-node"></div>
+  </div>
+  <div class="loading-text">Tracing intellectual lineage...</div>
+  <div class="loading-status" id="loadingStatus"></div>
+</div>
+<div class="main-content" id="mainContent">
+  <div class="network-container" id="networkView">
+    <svg class="network-svg" id="networkSvg"></svg>
+    <div class="legend" id="legend"></div>
+  </div>
+  <div class="timeline-container hidden" id="timelineView">
+    <h3 style="color:var(--gold);font-weight:400;font-size:.95rem;margin-bottom:4px">Chronological View</h3>
+    <p style="color:var(--text-dim);font-size:.78rem;font-style:italic">Papers arranged by year of publication</p>
+    <div class="timeline-axis" id="timelineAxis"></div>
+  </div>
+  <div class="summary-section">
+    <h3>Scholarly Conversation Summary</h3>
+    <div class="summary-text" id="summaryText"></div>
+    <div class="summary-actions">
+      <button class="btn btn-secondary" onclick="copySummary()">Copy Summary</button>
+      <span class="copy-feedback" id="copyFeedback">Copied!</span>
+    </div>
+  </div>
+  <div class="locate-section">
+    <h3>Locate Yourself in This Network</h3>
+    <p style="color:var(--text-dim);font-size:.82rem;margin-bottom:12px;font-style:italic">Describe your research interest or argument, and the AI will tell you where you fit in this scholarly conversation.</p>
+    <textarea class="locate-input" id="locateInput" placeholder="e.g. I'm exploring how digital storytelling can decolonize Caribbean history curricula in secondary schools..."></textarea>
+    <div class="locate-actions">
+      <button class="btn btn-primary" onclick="locateMe()" id="locateBtn">Locate Me</button>
+    </div>
+    <div class="locate-result" id="locateResult">
+      <p id="locateText"></p>
+    </div>
+  </div>
+</div>
+<div class="panel-overlay" id="panelOverlay" onclick="closePanel()"></div>
+<div class="side-panel" id="sidePanel">
+  <button class="panel-close" onclick="closePanel()">&times;</button>
+  <div class="panel-type" id="panelType"></div>
+  <h2 class="panel-title" id="panelTitle"></h2>
+  <div class="panel-authors" id="panelAuthors"></div>
+  <div class="panel-year" id="panelYear"></div>
+  <div class="panel-section">
+    <h4>Connection to Seed Paper</h4>
+    <p id="panelRelationship"></p>
+  </div>
+  <div class="panel-section">
+    <h4>Thematic Contribution</h4>
+    <p id="panelContribution"></p>
+  </div>
+  <div class="panel-action">
+    <button class="btn btn-primary" id="panelExploreBtn" onclick="explorePanelPaper()">Explore This Paper’s Network →</button>
+  </div>
+</div><script>
+let currentData=null,currentView='network',history=[],currentPanelPaper=null;
+const STATUS_MESSAGES=['Scanning scholarly databases...','Identifying foundational influences...','Mapping forward citations...','Analyzing thematic connections...','Tracing intellectual threads...','Constructing citation genealogy...','Synthesizing scholarly narrative...','Building the network map...'];
+const CONNECTION_COLORS={'theoretical foundation':{color:'#4a9eff'},'methodological source':{color:'#9b7ff0'},'direct response':{color:'#4ecf8b'},'empirical application':{color:'#4ec9b0'},'conceptual extension':{color:'#e8935a'},'critical challenge':{color:'#e05c6c'},'synthesis':{color:'#e87da0'}};
+function showError(msg){const el=document.getElementById('errorMsg');el.textContent=msg;el.classList.add('visible');setTimeout(()=>el.classList.remove('visible'),8000)}
+function showLoading(show){document.getElementById('loading').classList.toggle('visible',show);if(show){let i=0;window._si=setInterval(()=>{document.getElementById('loadingStatus').textContent=STATUS_MESSAGES[i%STATUS_MESSAGES.length];i++},2200)}else clearInterval(window._si)}
+async function callAnthropic(sp,up){const k=document.getElementById('apiKey').value.trim();if(!k){showError('Please enter your Anthropic API key.');return null}const r=await fetch('https://api.anthropic.com/v1/messages',{method:'POST',headers:{'Content-Type':'application/json','x-api-key':k,'anthropic-version':'2023-06-01','anthropic-dangerous-direct-browser-access':'true'},body:JSON.stringify({model:'claude-sonnet-4-20250514',max_tokens:4096,system:sp,messages:[{role:'user',content:up}]})});if(!r.ok){const e=await r.json().catch(()=>({}));throw new Error(e.error?.message||'API error '+r.status)}const d=await r.json();return d.content[0].text}
+async function mapPaper(title,author,year){title=title||document.getElementById('paperTitle').value.trim();author=author||document.getElementById('paperAuthor').value.trim();year=year||document.getElementById('paperYear').value.trim();const doi=document.getElementById('paperDOI').value.trim();if(!title||!author){showError('Please enter at least a title and author.');return}document.getElementById('mainContent').classList.remove('visible');document.getElementById('mapBtn').disabled=true;showLoading(true);const sp='You are a scholarly citation analyst with deep knowledge of academic literature across all disciplines. You produce accurate, well-researched citation network data. Always respond with valid JSON only - no markdown, no code fences, no explanation outside the JSON.';const up='Analyze the citation network for this paper:\nTitle: "'+title+'"\nAuthor(s): '+author+'\nYear: '+year+'\n'+(doi?'DOI: '+doi:'')+'\n\nReturn a JSON object with this exact structure:\n{\n  "seed": {"title":"full title","authors":"author names","year":'+( year||'"year"')+', "abstract_summary":"2-3 sentence summary","field":"primary field"},\n  "ancestors": [{"title":"title","authors":"names","year":"number","connection_type":"one of: theoretical foundation, methodological source, direct response, empirical application, conceptual extension, critical challenge, synthesis","relationship_description":"2-3 sentences","thematic_contribution":"1-2 sentences"}],\n  "descendants": [{"title":"title","authors":"names","year":"number","connection_type":"same types","relationship_description":"2-3 sentences","thematic_contribution":"1-2 sentences"}],\n  "scholarly_summary": "A rich paragraph (5-8 sentences) explaining where this paper sits in its field."\n}\n\nProvide 5-7 ancestors and 5-7 descendants. Use real scholarly works.';try{const raw=await callAnthropic(sp,up);if(!raw){showLoading(false);document.getElementById('mapBtn').disabled=false;return}let cl=raw.trim();if(cl.startsWith('```'))cl=cl.replace(/^```(?:json)?\n?/,'').replace(/\n?```$/,'');currentData=JSON.parse(cl);const entry={title:currentData.seed.title,authors:currentData.seed.authors,year:currentData.seed.year,data:currentData};if(!history.length||history[history.length-1].title!==entry.title)history.push(entry);renderBreadcrumbs();renderNetwork();renderTimeline();document.getElementById('summaryText').textContent=currentData.scholarly_summary;document.getElementById('locateResult').classList.remove('visible');document.getElementById('locateInput').value='';showLoading(false);document.getElementById('mainContent').classList.add('visible');document.getElementById('networkViewBtn').style.display='';document.getElementById('timelineViewBtn').style.display='';setView(currentView)}catch(e){showError('Error: '+e.message);showLoading(false)}document.getElementById('mapBtn').disabled=false}
+function renderBreadcrumbs(){const el=document.getElementById('breadcrumbs');el.innerHTML='';history.forEach((h,i)=>{if(i>0){const s=document.createElement('span');s.className='crumb-sep';s.textContent='\u25b8';el.appendChild(s)}const c=document.createElement('span');c.className='crumb'+(i===history.length-1?' current':'');c.textContent=h.title.length>35?h.title.substring(0,35)+'\u2026':h.title;c.title=h.title;if(i<history.length-1)c.onclick=()=>{history=history.slice(0,i+1);currentData=h.data;renderBreadcrumbs();renderNetwork();renderTimeline();document.getElementById('summaryText').textContent=currentData.scholarly_summary;setView(currentView)};el.appendChild(c)})}
+function setView(v){currentView=v;document.getElementById('networkView').classList.toggle('hidden',v!=='network');document.getElementById('timelineView').classList.toggle('hidden',v!=='timeline');document.getElementById('networkViewBtn').classList.toggle('active',v==='network');document.getElementById('timelineViewBtn').classList.toggle('active',v==='timeline')}
+function getConnColor(t){return CONNECTION_COLORS[(t||'').toLowerCase()]||{color:'#8a94a8'}}
+function abbrevTitle(t,m){m=m||28;if(!t)return'';return t.length>m?t.substring(0,m)+'\u2026':t}
+function renderNetwork(){const svg=document.getElementById('networkSvg');const W=svg.clientWidth||1100;const H=560;svg.setAttribute('viewBox','0 0 '+W+' '+H);svg.innerHTML='';if(!currentData)return;const cx=W/2,cy=H/2;const ancestors=currentData.ancestors||[];const descendants=currentData.descendants||[];
+const bl=document.createElementNS('http://www.w3.org/2000/svg','text');bl.setAttribute('x',W*.18);bl.setAttribute('y',30);bl.setAttribute('text-anchor','middle');bl.setAttribute('fill','#4a9eff');bl.setAttribute('font-size','13');bl.setAttribute('font-style','italic');bl.setAttribute('opacity','0.7');bl.textContent='\u25c0 Built On';svg.appendChild(bl);
+const cl=document.createElementNS('http://www.w3.org/2000/svg','text');cl.setAttribute('x',W*.82);cl.setAttribute('y',30);cl.setAttribute('text-anchor','middle');cl.setAttribute('fill','#4ecf8b');cl.setAttribute('font-size','13');cl.setAttribute('font-style','italic');cl.setAttribute('opacity','0.7');cl.textContent='Cited By / Extended By \u25b6';svg.appendChild(cl);
+const defs=document.createElementNS('http://www.w3.org/2000/svg','defs');const glow=document.createElementNS('http://www.w3.org/2000/svg','filter');glow.setAttribute('id','glow');const blur=document.createElementNS('http://www.w3.org/2000/svg','feGaussianBlur');blur.setAttribute('stdDeviation','3');blur.setAttribute('result','blur');const merge=document.createElementNS('http://www.w3.org/2000/svg','feMerge');const mn1=document.createElementNS('http://www.w3.org/2000/svg','feMergeNode');mn1.setAttribute('in','blur');const mn2=document.createElementNS('http://www.w3.org/2000/svg','feMergeNode');mn2.setAttribute('in','SourceGraphic');merge.appendChild(mn1);merge.appendChild(mn2);glow.appendChild(blur);glow.appendChild(merge);defs.appendChild(glow);svg.appendChild(defs);
+const aS=Math.min(70,(H-80)/Math.max(ancestors.length,1));const aY=cy-(ancestors.length-1)*aS/2;const aX=W*.16;
+const dS=Math.min(70,(H-80)/Math.max(descendants.length,1));const dY=cy-(descendants.length-1)*dS/2;const dX=W*.84;
+ancestors.forEach((a,i)=>{const ny=aY+i*aS;const col=getConnColor(a.connection_type);const line=document.createElementNS('http://www.w3.org/2000/svg','path');const mx=(aX+cx)/2;line.setAttribute('d','M'+aX+','+ny+' C'+mx+','+ny+' '+mx+','+cy+' '+cx+','+cy);line.setAttribute('stroke',col.color);line.setAttribute('stroke-width','1.5');line.setAttribute('fill','none');line.setAttribute('opacity','0.3');line.setAttribute('data-idx','a'+i);line.classList.add('conn-line');svg.appendChild(line);
+const g=document.createElementNS('http://www.w3.org/2000/svg','g');g.style.cursor='pointer';const c=document.createElementNS('http://www.w3.org/2000/svg','circle');c.setAttribute('cx',aX);c.setAttribute('cy',ny);c.setAttribute('r',8);c.setAttribute('fill',col.color);c.setAttribute('opacity','0.9');
+const at=document.createElementNS('http://www.w3.org/2000/svg','text');at.setAttribute('x',aX);at.setAttribute('y',ny-14);at.setAttribute('text-anchor','middle');at.setAttribute('fill','#e8eaf0');at.setAttribute('font-size','10');at.setAttribute('font-weight','600');at.textContent=(a.authors||'').split(',')[0].split(' ').pop()+' ('+a.year+')';
+const tt=document.createElementNS('http://www.w3.org/2000/svg','text');tt.setAttribute('x',aX);tt.setAttribute('y',ny+22);tt.setAttribute('text-anchor','middle');tt.setAttribute('fill','#8a94a8');tt.setAttribute('font-size','8.5');tt.setAttribute('font-style','italic');tt.textContent=abbrevTitle(a.title,30);
+g.appendChild(c);g.appendChild(at);g.appendChild(tt);g.onmouseenter=()=>highlightNode('a'+i,true);g.onmouseleave=()=>highlightNode('a'+i,false);g.onclick=()=>openPanel(a,'ancestor');svg.appendChild(g)});
+descendants.forEach((d,i)=>{const ny=dY+i*dS;const col=getConnColor(d.connection_type);const line=document.createElementNS('http://www.w3.org/2000/svg','path');const mx=(cx+dX)/2;line.setAttribute('d','M'+cx+','+cy+' C'+mx+','+cy+' '+mx+','+ny+' '+dX+','+ny);line.setAttribute('stroke',col.color);line.setAttribute('stroke-width','1.5');line.setAttribute('fill','none');line.setAttribute('opacity','0.3');line.setAttribute('data-idx','d'+i);line.classList.add('conn-line');svg.appendChild(line);
+const g=document.createElementNS('http://www.w3.org/2000/svg','g');g.style.cursor='pointer';const c=document.createElementNS('http://www.w3.org/2000/svg','circle');c.setAttribute('cx',dX);c.setAttribute('cy',ny);c.setAttribute('r',8);c.setAttribute('fill',col.color);c.setAttribute('opacity','0.9');
+const at=document.createElementNS('http://www.w3.org/2000/svg','text');at.setAttribute('x',dX);at.setAttribute('y',ny-14);at.setAttribute('text-anchor','middle');at.setAttribute('fill','#e8eaf0');at.setAttribute('font-size','10');at.setAttribute('font-weight','600');at.textContent=(d.authors||'').split(',')[0].split(' ').pop()+' ('+d.year+')';
+const tt=document.createElementNS('http://www.w3.org/2000/svg','text');tt.setAttribute('x',dX);tt.setAttribute('y',ny+22);tt.setAttribute('text-anchor','middle');tt.setAttribute('fill','#8a94a8');tt.setAttribute('font-size','8.5');tt.setAttribute('font-style','italic');tt.textContent=abbrevTitle(d.title,30);
+g.appendChild(c);g.appendChild(at);g.appendChild(tt);g.onmouseenter=()=>highlightNode('d'+i,true);g.onmouseleave=()=>highlightNode('d'+i,false);g.onclick=()=>openPanel(d,'descendant');svg.appendChild(g)});
+const sG=document.createElementNS('http://www.w3.org/2000/svg','g');const sC=document.createElementNS('http://www.w3.org/2000/svg','circle');sC.setAttribute('cx',cx);sC.setAttribute('cy',cy);sC.setAttribute('r',18);sC.setAttribute('fill','#d4a843');sC.setAttribute('filter','url(#glow)');const sR=document.createElementNS('http://www.w3.org/2000/svg','circle');sR.setAttribute('cx',cx);sR.setAttribute('cy',cy);sR.setAttribute('r',24);sR.setAttribute('fill','none');sR.setAttribute('stroke','#d4a843');sR.setAttribute('stroke-width','1');sR.setAttribute('opacity','0.4');
+const sT=document.createElementNS('http://www.w3.org/2000/svg','text');sT.setAttribute('x',cx);sT.setAttribute('y',cy-34);sT.setAttribute('text-anchor','middle');sT.setAttribute('fill','#d4a843');sT.setAttribute('font-size','12');sT.setAttribute('font-weight','700');sT.textContent=abbrevTitle(currentData.seed.title,40);
+const sA=document.createElementNS('http://www.w3.org/2000/svg','text');sA.setAttribute('x',cx);sA.setAttribute('y',cy+38);sA.setAttribute('text-anchor','middle');sA.setAttribute('fill','#e8eaf0');sA.setAttribute('font-size','10.5');sA.textContent=currentData.seed.authors+' ('+currentData.seed.year+')';
+const sF=document.createElementNS('http://www.w3.org/2000/svg','text');sF.setAttribute('x',cx);sF.setAttribute('y',cy+52);sF.setAttribute('text-anchor','middle');sF.setAttribute('fill','#8a94a8');sF.setAttribute('font-size','9');sF.setAttribute('font-style','italic');sF.textContent=currentData.seed.field||'';
+sG.appendChild(sR);sG.appendChild(sC);sG.appendChild(sT);sG.appendChild(sA);sG.appendChild(sF);svg.appendChild(sG);renderLegend()}
+function highlightNode(idx,on){document.querySelectorAll('.conn-line').forEach(l=>{if(l.getAttribute('data-idx')===idx){l.setAttribute('opacity',on?'0.9':'0.3');l.setAttribute('stroke-width',on?'3':'1.5')}})}
+function renderLegend(){const el=document.getElementById('legend');el.innerHTML='';Object.entries(CONNECTION_COLORS).forEach(([t,{color}])=>{const d=document.createElement('div');d.className='legend-item';d.innerHTML='<span class="legend-dot" style="background:'+color+'"></span>'+t;el.appendChild(d)})}
+function renderTimeline(){const co=document.getElementById('timelineAxis');co.innerHTML='';if(!currentData)return;const all=[...(currentData.ancestors||[]).map(a=>({...a,role:'ancestor'})),{title:currentData.seed.title,authors:currentData.seed.authors,year:currentData.seed.year,role:'seed',connection_type:'seed'},...(currentData.descendants||[]).map(d=>({...d,role:'descendant'}))].sort((a,b)=>a.year-b.year);const years=all.map(p=>p.year);const minY=Math.min(...years),maxY=Math.max(...years);const range=maxY-minY||1;const W=Math.max(co.clientWidth||800,all.length*140);co.style.minWidth=W+'px';const line=document.createElement('div');line.className='timeline-line';co.appendChild(line);
+all.forEach((p,i)=>{const pct=(p.year-minY)/range;const left=60+pct*(W-120);const isAbove=i%2===0;const col=p.role==='seed'?'#d4a843':getConnColor(p.connection_type).color;const div=document.createElement('div');div.className='timeline-paper';div.style.left=left+'px';div.style.top=isAbove?'10%':'60%';div.innerHTML='<div class="timeline-dot" style="background:'+col+';'+(p.role==='seed'?'width:22px;height:22px;border-width:3px':'')+'"></div><div class="timeline-label"><strong style="color:'+col+'">'+(p.authors||'').split(',')[0].split(' ').pop()+'</strong>'+abbrevTitle(p.title,22)+'<br><span style="font-family:var(--mono);font-size:.65rem">'+p.year+'</span></div>';if(p.role!=='seed')div.onclick=()=>openPanel(p,p.role);co.appendChild(div)})}
+function openPanel(paper,role){currentPanelPaper=paper;const col=getConnColor(paper.connection_type);document.getElementById('panelType').textContent=paper.connection_type||'';document.getElementById('panelType').style.background=col.color+'22';document.getElementById('panelType').style.color=col.color;document.getElementById('panelTitle').textContent=paper.title;document.getElementById('panelAuthors').textContent=paper.authors;document.getElementById('panelYear').textContent=paper.year;document.getElementById('panelRelationship').textContent=paper.relationship_description||'';document.getElementById('panelContribution').textContent=paper.thematic_contribution||'';document.getElementById('sidePanel').classList.add('open');document.getElementById('panelOverlay').classList.add('open')}
+function closePanel(){document.getElementById('sidePanel').classList.remove('open');document.getElementById('panelOverlay').classList.remove('open')}
+function explorePanelPaper(){if(!currentPanelPaper)return;closePanel();document.getElementById('paperTitle').value=currentPanelPaper.title;document.getElementById('paperAuthor').value=currentPanelPaper.authors;document.getElementById('paperYear').value=currentPanelPaper.year;document.getElementById('paperDOI').value='';mapPaper(currentPanelPaper.title,currentPanelPaper.authors,String(currentPanelPaper.year))}
+function copySummary(){const t=document.getElementById('summaryText').textContent;navigator.clipboard.writeText(t).then(()=>{const f=document.getElementById('copyFeedback');f.style.opacity='1';setTimeout(()=>f.style.opacity='0',2000)})}
+async function locateMe(){const interest=document.getElementById('locateInput').value.trim();if(!interest){showError('Please describe your research interest.');return}if(!currentData)return;document.getElementById('locateBtn').disabled=true;document.getElementById('locateBtn').textContent='Analyzing...';const ns=JSON.stringify({seed:{title:currentData.seed.title,authors:currentData.seed.authors,year:currentData.seed.year,field:currentData.seed.field},ancestors:(currentData.ancestors||[]).map(a=>({title:a.title,authors:a.authors,year:a.year,connection_type:a.connection_type})),descendants:(currentData.descendants||[]).map(d=>({title:d.title,authors:d.authors,year:d.year,connection_type:d.connection_type}))});const sp='You are a scholarly advisor who helps researchers locate their work within an existing citation network. Be encouraging, specific, and practical.';const up='Here is a citation network:\n'+ns+'\n\nA researcher describes their interest: "'+interest+'"\n\nIn 3-5 sentences, tell them: (1) WHERE in this network their work fits. (2) Which 2-3 specific papers are their closest intellectual neighbors and why. (3) One suggestion for positioning their contribution.';try{const r=await callAnthropic(sp,up);if(r){document.getElementById('locateText').textContent=r;document.getElementById('locateResult').classList.add('visible')}}catch(e){showError('Error: '+e.message)}document.getElementById('locateBtn').disabled=false;document.getElementById('locateBtn').textContent='Locate Me'}
+document.querySelectorAll('.form-card input').forEach(inp=>{inp.addEventListener('keydown',e=>{if(e.key==='Enter')mapPaper()})});
+</script>
+</body>
+</html>
